@@ -264,7 +264,7 @@ No license is there as for now.
 **Abhik Dey**
 
 - GitHub: [@AbhikDey567](https://github.com/AbhikDey567)
-- Repository: [chatbot](https://github.com/AbhikDey567/Travelbot)
+- Repository: [Travelbot](https://github.com/AbhikDey567/Travelbot)
 
 ---
 
