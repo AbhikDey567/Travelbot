@@ -257,14 +257,14 @@ Suggestions and improvements are welcome.
 
 ## 📄 License
 
-No license is specified here. Add a `LICENSE` file if you intend to distribute the project under an open-source license.
+No license is there as for now.
 
 ## 👨‍💻 Author
 
 **Abhik Dey**
 
 - GitHub: [@AbhikDey567](https://github.com/AbhikDey567)
-- Repository: [chatbot](https://github.com/AbhikDey567/chatbot)
+- Repository: [chatbot](https://github.com/AbhikDey567/Travelbot)
 
 ---
 
