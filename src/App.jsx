@@ -1,97 +1,554 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import botImage from "./assets/botImage.jpg";
+import travelImage from "./assets/travel.jpg";
 import "./App.css";
 
-// Travel booking rules
+// Predefined conversational rules
 const rules = [
-  { keywords: ["hello", "hi"], response: "Hello! 👋 Welcome to TravelBot. Are you looking to book a ticket?" },
-  { keywords: ["book", "ticket", "reserve"], response: "Great! ✈️ Please tell me your destination." },
-  { keywords: ["train", "bus", "flight"], response: "We offer booking for trains, buses, and flights. Which one would you like?" },
-  { keywords: ["price", "fare", "cost"], response: "Ticket prices depend on your destination, date, and travel mode. Can you share those details?" },
-  { keywords: ["help"], response: "I can help you with ticket booking, fare details, and travel options. Just tell me your destination!" },
-  { keywords: ["cancel", "refund"], response: "To cancel a ticket, please provide your booking ID and I’ll guide you through the process." },
-  { keywords: ["bye", "goodbye"], response: "Goodbye! 👋 Safe travels and hope to see you again." }
+  {
+    keywords: ["refund", "refunds"],
+    response:
+      "Refunds depend on your travel provider's cancellation policy.",
+  },
+  {
+    keywords: ["price", "fare", "fares", "cost"],
+    response:
+      "Ticket prices depend on your destination, travel date and transport type.",
+  },
+  {
+    keywords: ["luggage", "baggage"],
+    response:
+      "Luggage allowances depend on your transport provider.",
+  },
+  {
+    keywords: ["payment", "pay"],
+    response:
+      "Most travel platforms accept UPI, cards and net banking.",
+  },
+  {
+    keywords: ["help", "support"],
+    response:
+      "I can help you book tickets, check fares and cancel bookings.",
+  },
+  {
+    keywords: ["hello", "hi", "hey"],
+    response:
+      "Hello! Welcome to TravelBot. How can I help you?",
+  },
+  {
+    keywords: ["thanks", "thank you"],
+    response: "You're welcome! Happy to help. 😊",
+  },
+  {
+    keywords: ["bye", "goodbye"],
+    response: "Goodbye! Have a safe journey. 👋",
+  },
 ];
 
+// Initial booking context
+const initialContext = {
+  stage: "idle",
+  transport: "",
+  destination: "",
+  date: "",
+};
+
+const initialMessages = [
+  {
+    sender: "bot",
+    text: "Hello!  I'm TravelBot, your travel assistant. How can I help you today?",
+  },
+];
+
+const transportModes = ["train", "bus", "flight"];
+
+// Normalize user input
+function normalize(text) {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Match complete words or phrases
+function matches(text, keywords) {
+  return keywords.some((keyword) =>
+    ` ${text} `.includes(` ${keyword} `)
+  );
+}
+
+// Validate travel date
+function isValidDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00`);
+
+  if (isNaN(date.getTime())) return false;
+
+  const [year, month, day] = value.split("-").map(Number);
+
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() + 1 !== month ||
+    date.getDate() !== day
+  ) {
+    return false;
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  return date >= today;
+}
+
+// Return the prompt for the current booking stage
+function getStagePrompt(context) {
+  switch (context.stage) {
+    case "transport":
+      return "Please choose train, bus or flight.";
+
+    case "destination":
+      return "Where would you like to travel?";
+
+    case "date":
+      return "Enter your travel date (YYYY-MM-DD).";
+
+    case "confirm":
+      return "Would you like to confirm your booking? (yes/no)";
+
+    default:
+      return "";
+  }
+}
+
+// Core rule-based decision engine
+function getBotResponse(input, context) {
+  const text = normalize(input);
+  const original = input.trim();
+
+  const transport = transportModes.find((mode) =>
+    matches(text, [mode])
+  );
+
+  // Rule 1: Global cancellation
+  if (
+    ["cancel", "cancel booking", "stop", "start over"]
+      .includes(text)
+  ) {
+    return {
+      response:
+        context.stage === "idle"
+          ? "There is no active booking to cancel."
+          : "Booking cancelled. You can start over anytime.",
+      nextContext: { ...initialContext },
+    };
+  }
+
+  // Rule 2: General informational queries
+  // Preserve booking context during these queries
+  const informationalRule = rules
+    .slice(0, 5)
+    .find((rule) => matches(text, rule.keywords));
+
+  if (informationalRule) {
+    const prompt = getStagePrompt(context);
+
+    return {
+      response:
+        informationalRule.response +
+        (prompt ? `\n\n${prompt}` : ""),
+      nextContext: context,
+    };
+  }
+
+  // Rule 3: Handle the current conversation stage
+  switch (context.stage) {
+    // No active booking
+    case "idle": {
+      // Transport directly specified
+      if (transport) {
+        return {
+          response:
+            `Great! You chose ${transport}. ` +
+            "Where would you like to travel?",
+          nextContext: {
+            ...initialContext,
+            transport,
+            stage: "destination",
+          },
+        };
+      }
+
+      // Start a booking
+      if (
+        matches(text, [
+          "book",
+          "booking",
+          "ticket",
+          "reserve",
+        ])
+      ) {
+        return {
+          response:
+            "Which mode of transport would you prefer: train, bus or flight?",
+          nextContext: {
+            ...initialContext,
+            stage: "transport",
+          },
+        };
+      }
+
+      break;
+    }
+
+    // Collect transport type
+    case "transport": {
+      if (!transport) {
+        return {
+          response:
+            "Please choose a valid transport type: train, bus or flight.",
+          nextContext: context,
+        };
+      }
+
+      return {
+        response:
+          `Great! You chose ${transport}. ` +
+          "Where would you like to travel?",
+        nextContext: {
+          ...context,
+          transport,
+          stage: "destination",
+        },
+      };
+    }
+
+    // Collect destination
+    case "destination": {
+      if (!/\p{L}/u.test(original)) {
+        return {
+          response: "Please enter a valid destination name.",
+          nextContext: context,
+        };
+      }
+
+      return {
+        response:
+          `Got it! Your destination is ${original}. ` +
+          "Please enter your travel date (YYYY-MM-DD).",
+        nextContext: {
+          ...context,
+          destination: original,
+          stage: "date",
+        },
+      };
+    }
+
+    // Collect and validate travel date
+    case "date": {
+      if (!isValidDate(original)) {
+        return {
+          response:
+            "Please enter a valid date in YYYY-MM-DD format. The date cannot be in the past.",
+          nextContext: context,
+        };
+      }
+
+      return {
+        response:
+          `Here is your booking summary:\n\n` +
+          `🚆 Transport: ${context.transport}\n` +
+          `📍 Destination: ${context.destination}\n` +
+          `📅 Date: ${original}\n\n` +
+          `Would you like to confirm your booking? (yes/no)`,
+        nextContext: {
+          ...context,
+          date: original,
+          stage: "confirm",
+        },
+      };
+    }
+
+    // Confirm or reject booking
+    case "confirm": {
+      if (["yes", "confirm", "sure"].includes(text)) {
+        return {
+          response:
+            `🎉 Your demo booking is confirmed!\n\n` +
+            `Transport: ${context.transport}\n` +
+            `Destination: ${context.destination}\n` +
+            `Travel date: ${context.date}\n\n` +
+            `Thank you for choosing TravelBot!`,
+          nextContext: { ...initialContext },
+        };
+      }
+
+      if (["no", "reject"].includes(text)) {
+        return {
+          response:
+            "Booking cancelled. You can start a new booking anytime.",
+          nextContext: { ...initialContext },
+        };
+      }
+
+      return {
+        response: "Please reply with yes or no.",
+        nextContext: context,
+      };
+    }
+
+    default:
+      break;
+  }
+
+  // Rule 4: Conventional keyword matching
+  const matchedRule = rules.find((rule) =>
+    matches(text, rule.keywords)
+  );
+
+  // Rule 5: Default fallback
+  return {
+    response: matchedRule
+      ? matchedRule.response
+      : "Sorry, I didn't understand that. Try asking about ticket booking, fares or travel options.",
+    nextContext: context,
+  };
+}
+
+
 function App() {
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState(initialMessages);
   const [input, setInput] = useState("");
-  
-  // Context memory: stores transport, destination, date
-  const [context, setContext] = useState({ transport: "", destination: "", date: "" });
+  const [context, setContext] = useState(initialContext);
 
+  // Controls chatbot visibility
+  const [isOpen, setIsOpen] = useState(false);
+
+  const chatEndRef = useRef(null);
+  const inputRef = useRef(null);
+
+  // Scroll to latest message
+  useEffect(() => {
+    if (isOpen) {
+      chatEndRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }
+  }, [messages, isOpen]);
+
+  // Focus input when chatbot opens
+  useEffect(() => {
+    if (isOpen) {
+      inputRef.current?.focus();
+    }
+  }, [isOpen]);
+
+  // Send message and update context
   const handleSend = () => {
-    if (!input.trim()) return;
+    const text = input.trim();
 
-    const userMessage = { sender: "user", text: input };
-    setMessages((prev) => [...prev, userMessage]);
+    if (!text) return;
 
-    let botText = "Sorry, I didn't understand that. Please try again.";
+    const result = getBotResponse(text, context);
 
-    // 1️⃣ Check transport
-    if (["train", "bus", "flight"].some((t) => input.toLowerCase().includes(t))) {
-      const transport = ["train", "bus", "flight"].find((t) => input.toLowerCase().includes(t));
-      setContext((prev) => ({ ...prev, transport }));
-      botText = `Great! You chose ${transport}. Please tell me your destination.`;
-    }
-    // 2️⃣ Check destination
-    else if (context.transport && !context.destination) {
-      setContext((prev) => ({ ...prev, destination: input }));
-      botText = `Got it! Your destination is ${input}. Please enter your travel date (e.g., 2025-09-01).`;
-    }
-    // 3️⃣ Check date
-    else if (context.transport && context.destination && !context.date) {
-      setContext((prev) => ({ ...prev, date: input }));
-      botText = `Perfect! Your travel date is ${input}. Do you want to confirm your booking? (yes/no)`;
-    }
-    // 4️⃣ Confirm booking
-    else if (input.toLowerCase().includes("yes") && context.transport && context.destination && context.date) {
-      botText = `🎉 Your ${context.transport} ticket to ${context.destination} on ${context.date} has been booked successfully!`;
-      setContext({ transport: "", destination: "", date: "" }); // reset context after booking
-    }
-    // 5️⃣ Cancel or goodbye
-    else if (input.toLowerCase().includes("no")) {
-      botText = "Booking cancelled. You can start over if you like.";
-      setContext({ transport: "", destination: "", date: "" }); // reset context
-    }
-    // 6️⃣ Fallback: rule-based matching
-    else {
-      const matchedRule = rules.find((r) =>
-        r.keywords.some((k) => input.toLowerCase().includes(k))
-      );
-      if (matchedRule) botText = matchedRule.response;
-    }
+    setMessages((prev) => [
+      ...prev,
+      { sender: "user", text },
+      { sender: "bot", text: result.response },
+    ]);
 
-    const botMessage = { sender: "bot", text: botText };
-    setMessages((prev) => [...prev, botMessage]);
+    setContext(result.nextContext);
     setInput("");
+    inputRef.current?.focus();
   };
 
-  const handleKeyPress = (e) => {
-    if (e.key === "Enter") handleSend();
+  // Reset conversation
+  const resetChat = () => {
+    setMessages(initialMessages);
+    setContext({ ...initialContext });
+    setInput("");
+    inputRef.current?.focus();
   };
 
   return (
-    <div className="chat-container">
-      <h1>TravelBot 🎫</h1>
-      <div className="chat-box">
-        {messages.map((msg, idx) => (
-          <div key={idx} className={`message ${msg.sender}`}>
-            {msg.text}
+    <main className="app">
+
+      {/* Optional landing page */}
+      <div className="landing">
+
+        {/* Left section */}
+        <div className="landing-content">
+          <h1>Where to next?</h1>
+          <p>Your journey starts here.</p>
+        </div>
+
+        {/* Right section - Image card */}
+        <div className="landing-card">
+          <img
+            src={travelImage}
+            alt="Travel destination"
+            className="landing-image"
+          />
+        </div>
+
+      </div>
+
+      {/* Floating chatbot window */}
+      {isOpen && (
+        <section
+          className="chat-container"
+          aria-label="TravelBot chat"
+        >
+
+          {/* Header */}
+          <header className="chat-header">
+            <div className="bot-avatar">
+              <BotIcon />
+            </div>
+
+            <div className="header-info">
+              <h2>TravelBot</h2>
+              <p>
+                <span className="status-dot"></span>
+                Online
+              </p>
+            </div>
+
+            <button
+              className="icon-button"
+              onClick={resetChat}
+              title="Reset conversation"
+              aria-label="Reset conversation"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M3 12a9 9 0 1 1 9 9" />
+                <path d="M3 3v9h9" />
+              </svg>
+            </button>
+
+            <button
+              className="icon-button"
+              onClick={() => setIsOpen(false)}
+              title="Close chat"
+              aria-label="Close chat"
+            >
+              <CloseIcon />
+            </button>
+          </header>
+
+          {/* Messages */}
+          <div className="chat-box" role="log">
+            {messages.map((message, index) => (
+              <div
+                key={index}
+                className={`message-row ${message.sender}`}
+              >
+                <div className={`message ${message.sender}`}>
+                  {message.text}
+                </div>
+              </div>
+            ))}
+
+            <div ref={chatEndRef} />
           </div>
-        ))}
-      </div>
-      <div className="input-container">
-        <input
-          type="text"
-          placeholder="Type a message..."
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyPress={handleKeyPress}
-        />
-        <button onClick={handleSend}>Send</button>
-      </div>
-    </div>
+
+          {/* Message input */}
+          <form
+            className="input-container"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSend();
+            }}
+          >
+            <input
+              ref={inputRef}
+              type="text"
+              placeholder="Message..."
+              aria-label="Message"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+            />
+
+            <button
+              type="submit"
+              className="send-button"
+              disabled={!input.trim()}
+              aria-label="Send message"
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m22 2-7 20-4-9-9-4Z" />
+                <path d="M22 2 11 13" />
+              </svg>
+            </button>
+          </form>
+        </section>
+      )}
+
+      {/* Floating chatbot launcher */}
+      <button
+        className="chat-launcher"
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-label={isOpen ? "Close chatbot" : "Open chatbot"}
+        aria-expanded={isOpen}
+      >
+        {isOpen ? <CloseIcon /> : <BotIcon />}
+      </button>
+    </main>
+  );
+}
+
+// Reusable chatbot logo
+function BotIcon() {
+  return (
+    <img
+      src={botImage}
+      alt="TravelBot"
+      className="bot-image"
+    />
+
+  );
+}
+
+// Reusable close icon
+function CloseIcon() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+    >
+      <path d="m6 6 12 12M18 6 6 18" />
+    </svg>
   );
 }
 
 export default App;
+
+
+
