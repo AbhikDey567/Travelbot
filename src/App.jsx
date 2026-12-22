@@ -133,7 +133,6 @@ function getBotResponse(input, context) {
     matches(text, [mode])
   );
 
-  // Rule 1: Global cancellation
   if (
     ["cancel", "cancel booking", "stop", "start over"]
       .includes(text)
@@ -147,8 +146,6 @@ function getBotResponse(input, context) {
     };
   }
 
-  // Rule 2: General informational queries
-  // Preserve booking context during these queries
   const informationalRule = rules
     .slice(0, 5)
     .find((rule) => matches(text, rule.keywords));
@@ -164,11 +161,9 @@ function getBotResponse(input, context) {
     };
   }
 
-  // Rule 3: Handle the current conversation stage
+  // Handle the current conversation stage
   switch (context.stage) {
-    // No active booking
     case "idle": {
-      // Transport directly specified
       if (transport) {
         return {
           response:
@@ -204,7 +199,6 @@ function getBotResponse(input, context) {
       break;
     }
 
-    // Collect transport type
     case "transport": {
       if (!transport) {
         return {
@@ -226,7 +220,6 @@ function getBotResponse(input, context) {
       };
     }
 
-    // Collect destination
     case "destination": {
       if (!/\p{L}/u.test(original)) {
         return {
@@ -247,7 +240,6 @@ function getBotResponse(input, context) {
       };
     }
 
-    // Collect and validate travel date
     case "date": {
       if (!isValidDate(original)) {
         return {
@@ -304,12 +296,12 @@ function getBotResponse(input, context) {
       break;
   }
 
-  // Rule 4: Conventional keyword matching
+  // Conventional keyword matching
   const matchedRule = rules.find((rule) =>
     matches(text, rule.keywords)
   );
 
-  // Rule 5: Default fallback
+  //Default fallback
   return {
     response: matchedRule
       ? matchedRule.response
@@ -324,13 +316,11 @@ function App() {
   const [input, setInput] = useState("");
   const [context, setContext] = useState(initialContext);
 
-  // Controls chatbot visibility
   const [isOpen, setIsOpen] = useState(false);
 
   const chatEndRef = useRef(null);
   const inputRef = useRef(null);
 
-  // Scroll to latest message
   useEffect(() => {
     if (isOpen) {
       chatEndRef.current?.scrollIntoView({
@@ -340,14 +330,12 @@ function App() {
     }
   }, [messages, isOpen]);
 
-  // Focus input when chatbot opens
   useEffect(() => {
     if (isOpen) {
       inputRef.current?.focus();
     }
   }, [isOpen]);
 
-  // Send message and update context
   const handleSend = () => {
     const text = input.trim();
 
@@ -519,7 +507,6 @@ function App() {
   );
 }
 
-// Reusable chatbot logo
 function BotIcon() {
   return (
     <img
@@ -531,7 +518,6 @@ function BotIcon() {
   );
 }
 
-// Reusable close icon
 function CloseIcon() {
   return (
     <svg
