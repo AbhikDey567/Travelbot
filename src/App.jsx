@@ -37,11 +37,11 @@ const rules = [
   },
   {
     keywords: ["thanks", "thank you"],
-    response: "You're welcome! Happy to help. 😊",
+    response: "You're welcome! Happy to help.",
   },
   {
     keywords: ["bye", "goodbye"],
-    response: "Goodbye! Have a safe journey. 👋",
+    response: "Goodbye! Have a safe journey. ",
   },
 ];
 
@@ -61,6 +61,28 @@ const initialMessages = [
 ];
 
 const transportModes = ["train", "bus", "flight"];
+const supportedCities = [
+  "Kolkata",
+  "Durgapur",
+  "Delhi",
+  "Mumbai",
+  "Bangalore",
+  "Chennai",
+  "Hyderabad",
+  "Pune",
+  "Ahmedabad",
+  "Jaipur",
+  "Lucknow",
+  "Patna",
+  "Bhubaneswar",
+  "Guwahati",
+  "Chandigarh",
+  "Varanasi",
+  "Kochi",
+  "Indore",
+  "Nagpur",
+  "Surat",
+];
 
 // Normalize user input
 function normalize(text) {
@@ -220,25 +242,37 @@ function getBotResponse(input, context) {
       };
     }
 
-    case "destination": {
-      if (!/\p{L}/u.test(original)) {
-        return {
-          response: "Please enter a valid destination name.",
-          nextContext: context,
-        };
-      }
+    
+case "destination": {
+  const destination = supportedCities.find(
+    (city) => normalize(city) === text
+  );
 
-      return {
-        response:
-          `Got it! Your destination is ${original}. ` +
-          "Please enter your travel date (YYYY-MM-DD).",
-        nextContext: {
-          ...context,
-          destination: original,
-          stage: "date",
-        },
-      };
-    }
+  // Reject unsupported destinations
+  if (!destination) {
+    return {
+      response:
+        `Sorry, we currently do not support "${original}".\n\n` +
+        "Please choose from the following cities:\n\n" +
+        supportedCities.join(", "),
+      nextContext: context,
+    };
+  }
+
+  // Accept supported destination
+  return {
+    response:
+      `Great! Your destination is ${destination}.\n\n` +
+      "Please enter your travel date (YYYY-MM-DD).",
+
+    nextContext: {
+      ...context,
+      destination: destination,
+      stage: "date",
+    },
+  };
+}
+
 
     case "date": {
       if (!isValidDate(original)) {
